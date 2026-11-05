@@ -348,6 +348,19 @@ input[type=file]{ padding:9px 10px; font-size:0.8rem;}
   aspect-ratio:16/9; border:1px solid var(--line); overflow:hidden; background:var(--bg-panel);
 }
 .video-embed-wrap iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; }
+.vid-now{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; max-width:900px; margin:14px auto 0; font-family:'Montserrat',sans-serif; font-size:0.8rem; letter-spacing:0.4px; color:var(--white); }
+.vid-now a{ color:var(--gold); font-size:0.68rem; letter-spacing:1.2px; text-transform:uppercase; }
+.vid-hint{ text-align:center; margin-top:10px; font-size:0.75rem; color:var(--gray-dim); }
+.vid-strip{ display:flex; gap:12px; overflow-x:auto; max-width:900px; margin:18px auto 0; padding-bottom:8px; -webkit-overflow-scrolling:touch; }
+.vid-strip:empty{ display:none; }
+.vid-thumb{ flex:0 0 170px; border:1px solid var(--line); background:var(--bg-panel); cursor:pointer; padding:0; text-align:left; color:var(--white); transition:.25s; font-family:'Poppins',sans-serif; }
+.vid-thumb img{ width:100%; aspect-ratio:16/9; object-fit:cover; display:block; }
+.vid-thumb span{ display:block; padding:8px 10px; font-size:0.7rem; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.vid-thumb.active, .vid-thumb:hover{ border-color:var(--gold); }
+.vid-empty{ text-align:center; color:var(--gray); font-size:0.92rem; }
+.grid-item .play{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:1; pointer-events:none; }
+.grid-item .play::before{ content:''; width:54px; height:54px; border-radius:50%; background:rgba(0,0,0,0.55); border:1px solid var(--gold); }
+.grid-item .play::after{ content:''; position:absolute; border-style:solid; border-width:10px 0 10px 16px; border-color:transparent transparent transparent var(--gold); margin-left:4px; }
 
 .testi-photo-frame{
   position:relative; width:100%; aspect-ratio:1280/720; overflow:hidden;
@@ -767,21 +780,20 @@ footer{ border-top:1px solid var(--line); padding:70px 0 30px;}
     <div class="chinar-divider"><div class="rule"></div><svg class="chinar-leaf" viewBox="0 0 100 100"><path d="M50 5 C55 20 70 25 85 30 C72 35 68 45 70 58 C58 50 52 52 50 62 C48 52 42 50 30 58 C32 45 28 35 15 30 C30 25 45 20 50 5 Z M50 62 L50 95"/></svg><div class="rule"></div></div>
     <div class="sec-head">
       <span class="eyebrow">Watch &amp; Listen</span>
-      <h2>From Our YouTube Channel</h2>
-      <p>Naats, Nasheeds, Manqabats and Kalams from vMc Creation Network — our sister channel for devotional and custom song creations.</p>
+      <h2>Our Videos</h2>
+      <p>Naats, Nasheeds, Manqabats, Kalams and wedding films from Vision Mixing Centre and vMc Creation Network.</p>
     </div>
-    <div class="video-embed-wrap">
-      <iframe
-        id="ytFrame"
-        data-src="https://www.youtube.com/embed/videoseries?list=UU4ZUE1KIJckfEok1-3xsYNA&mute=1&playsinline=1&enablejsapi=1&rel=0&modestbranding=1&loop=1"
-        title="vMc Creation Network — Latest Videos"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen>
-      </iframe>
+    <div id="vidStage" style="display:none;">
+      <div class="video-embed-wrap">
+        <iframe id="ytFrame" title="Vision Mixing Centre video" frameborder="0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      </div>
+      <div class="vid-now"><span id="vidNowTitle"></span><a id="vidWatchLink" href="#" target="_blank" rel="noopener">Watch on YouTube &#8599;</a></div>
+      <p class="vid-hint">Plays muted automatically &mdash; tap the speaker icon on the video to turn the sound on.</p>
+      <div class="vid-strip" id="vidStrip"></div>
     </div>
-    <p style="text-align:center; margin-top:14px; font-size:0.78rem; color:var(--gray-dim);">Plays muted automatically — tap the speaker icon on the video to turn the sound on.</p>
+    <p id="vidEmpty" class="vid-empty">Watch our latest naats, nasheeds and wedding films on our YouTube channel.</p>
     <div style="text-align:center; margin-top:26px;">
       <a class="btn btn-outline" href="https://youtube.com/@vmccreationnetwork" target="_blank" rel="noopener">Visit Our YouTube Channel</a>
     </div>
@@ -924,6 +936,12 @@ const portfolioGrid = document.getElementById('portfolioGrid');
 const camIcon = `<svg class="cam" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
 let livePortfolio = [];
 
+function ytId(url){
+  if(!url) return null;
+  var m = String(url).trim().match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+function escHtml(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function portfolioImgUrl(path){
   const { data } = sb.storage.from('portfolio-media').getPublicUrl(path);
   return data.publicUrl;
@@ -943,8 +961,14 @@ function renderGrid(filter){
     el.style.transform='translateY(14px)';
     el.style.transition=`opacity .5s ease ${i*0.05}s, transform .5s ease ${i*0.05}s`;
     if(p.media_type === 'video'){
-      el.innerHTML = `${camIcon}<span class="tag">${p.title||'Video'}</span>`;
-      el.addEventListener('click', ()=> window.open(p.video_url, '_blank'));
+      const vid = ytId(p.video_url);
+      if(vid){
+        el.innerHTML = `<img src="https://i.ytimg.com/vi/${vid}/hqdefault.jpg" alt="${escHtml(p.title||'Video')}" loading="lazy"><span class="play"></span><span class="tag">${escHtml(p.title||'Video')}</span>`;
+        el.addEventListener('click', ()=> openLightboxVideo(vid, p.title||''));
+      } else {
+        el.innerHTML = `${camIcon}<span class="tag">${escHtml(p.title||'Video')}</span>`;
+        el.addEventListener('click', ()=> window.open(p.video_url, '_blank'));
+      }
     } else {
       el.innerHTML = `<img src="${portfolioImgUrl(p.file_path)}" alt="${p.title||''}"><span class="tag">${p.title||''}</span>`;
       el.addEventListener('click', ()=> openLightboxImg(portfolioImgUrl(p.file_path), p.title||''));
@@ -956,7 +980,10 @@ function renderGrid(filter){
 
 async function loadLivePortfolio(){
   const { data, error } = await sb.from('portfolio_items').select('*').order('created_at', { ascending:false });
-  livePortfolio = error ? [] : data;
+  const rows = error ? [] : data;
+  livePortfolio = rows.filter(p => p.category !== 'Slideshow');               // Portfolio: everything except slideshow photos
+  const slideRows = rows.filter(p => p.category === 'Slideshow' && p.media_type !== 'video' && p.file_path).reverse();   // oldest first = the order you added them
+  try{ workSlider.setPhotos(slideRows); }catch(e){}
   renderGrid('All');
 }
 loadLivePortfolio();
@@ -968,14 +995,27 @@ filterRow.addEventListener('click', e=>{
   renderGrid(e.target.dataset.cat);
 });
 const lightbox=document.getElementById('lightbox'), lbTag=document.getElementById('lbTag');
-function openLightbox(cat,label){ lbTag.textContent=`${cat.toUpperCase()} · ${label} — replace with your real photo`; lightbox.classList.add('open'); }
+function resetLightboxBox(){ const box = document.querySelector('.lb-box'); box.innerHTML = ''; box.style.aspectRatio = ''; box.style.width = ''; return box; }
 function openLightboxImg(url, title){
-  document.querySelector('.lb-box').innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;">`;
+  const box = resetLightboxBox();
+  box.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;">`;
   lbTag.textContent = title || '';
   lightbox.classList.add('open');
 }
-document.getElementById('lbClose').addEventListener('click',()=>lightbox.classList.remove('open'));
-lightbox.addEventListener('click', e=>{ if(e.target===lightbox) lightbox.classList.remove('open'); });
+function openLightboxVideo(id, title){
+  const box = resetLightboxBox();
+  box.style.aspectRatio = '16/9'; box.style.width = 'min(900px,94vw)';
+  box.innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0" title="${escHtml(title||'Video')}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="width:100%;height:100%;border:0;"></iframe>`;
+  lbTag.textContent = (title ? title + '  ' : '');
+  const a = document.createElement('a');
+  a.href = 'https://www.youtube.com/watch?v=' + id; a.target = '_blank'; a.rel = 'noopener';
+  a.style.color = 'var(--gold)'; a.textContent = 'Watch on YouTube \u2197';
+  lbTag.appendChild(a);
+  lightbox.classList.add('open');
+}
+function closeLightbox(){ lightbox.classList.remove('open'); resetLightboxBox(); }   // emptying the box also stops any playing video
+document.getElementById('lbClose').addEventListener('click', closeLightbox);
+lightbox.addEventListener('click', e=>{ if(e.target===lightbox) closeLightbox(); });
 
 const pricing = [
  ["Silver","₹35,000",false,["1 Day Coverage","300+ Edited Photos","Online Gallery","No Album"]],
@@ -1363,37 +1403,67 @@ document.getElementById('songForm').addEventListener('submit', async function(e)
   lyricsLabel.textContent = 'Lyrics or Suggestion';
 });
 
-/* ---------- our work slider ---------- */
-(function(){
+/* ---------- our work slider (photos are managed in the admin panel: category "Slideshow") ---------- */
+const workSlider = (function(){
   const track = document.getElementById('workTrack');
-  const slides = track.querySelectorAll('.work-slide');
   const dotsWrap = document.getElementById('workDots');
-  let idx = 0;
-  slides.forEach((_,i)=>{
-    const b=document.createElement('button');
-    if(i===0) b.classList.add('active');
-    b.addEventListener('click', ()=> goTo(i));
-    dotsWrap.appendChild(b);
-  });
+  const prevBtn = document.getElementById('workPrev'), nextBtn = document.getElementById('workNext');
+  const slider = document.getElementById('workSlider');
+  const first = track.querySelector('.work-slide');
+  const template = first ? first.cloneNode(true) : null;   // reuse the existing slide design for new photos
+  let slides = [], idx = 0, auto = null;
+
   function goTo(i){
-    idx = (i+slides.length)%slides.length;
+    if(!slides.length) return;
+    idx = (i + slides.length) % slides.length;
     track.style.transform = `translateX(-${idx*100}%)`;
     dotsWrap.querySelectorAll('button').forEach((b,j)=> b.classList.toggle('active', j===idx));
   }
-  document.getElementById('workPrev').addEventListener('click', ()=> goTo(idx-1));
-  document.getElementById('workNext').addEventListener('click', ()=> goTo(idx+1));
-  let auto = setInterval(()=> goTo(idx+1), 4500);
-  const slider = document.getElementById('workSlider');
-  slider.addEventListener('mouseenter', ()=> clearInterval(auto));
-  slider.addEventListener('mouseleave', ()=> auto = setInterval(()=> goTo(idx+1), 4500));
-  // basic touch swipe
-  let startX=0;
-  slider.addEventListener('touchstart', e=>{ startX=e.touches[0].clientX; clearInterval(auto); }, {passive:true});
+  function stop(){ clearInterval(auto); }
+  function start(){ stop(); if(slides.length > 1) auto = setInterval(()=> goTo(idx+1), 4500); }
+  function build(){
+    slides = Array.from(track.querySelectorAll('.work-slide'));
+    dotsWrap.innerHTML = '';
+    slides.forEach((_, i)=>{
+      const b = document.createElement('button');
+      b.setAttribute('aria-label', 'Photo ' + (i+1));
+      b.addEventListener('click', ()=>{ goTo(i); start(); });
+      dotsWrap.appendChild(b);
+    });
+    const multi = slides.length > 1;                         // one photo: no arrows or dots needed
+    [prevBtn, nextBtn, dotsWrap].forEach(el => { el.style.display = multi ? '' : 'none'; });
+    idx = 0; goTo(0); start();
+  }
+  prevBtn.addEventListener('click', ()=>{ goTo(idx-1); start(); });
+  nextBtn.addEventListener('click', ()=>{ goTo(idx+1); start(); });
+  slider.addEventListener('mouseenter', stop);
+  slider.addEventListener('mouseleave', start);
+  let startX = 0;                                            // swipe on phones
+  slider.addEventListener('touchstart', e=>{ startX = e.touches[0].clientX; stop(); }, {passive:true});
   slider.addEventListener('touchend', e=>{
     const dx = e.changedTouches[0].clientX - startX;
     if(dx > 40) goTo(idx-1); else if(dx < -40) goTo(idx+1);
-    auto = setInterval(()=> goTo(idx+1), 4500);
+    start();
   }, {passive:true});
+
+  build();
+  return {
+    // rows from the admin panel (category "Slideshow"). Nothing added yet = keep the photos built into the page.
+    setPhotos(items){
+      if(!items || !items.length || !template) return;
+      track.innerHTML = '';
+      items.forEach(p=>{
+        const slide = template.cloneNode(true);
+        const img = slide.querySelector('img');
+        img.src = portfolioImgUrl(p.file_path);
+        img.alt = p.title || 'Vision Mixing Centre';
+        const cap = slide.querySelector('.cap');
+        if(cap){ cap.textContent = p.title || ''; cap.style.display = p.title ? '' : 'none'; }
+        track.appendChild(slide);
+      });
+      build();
+    }
+  };
 })();
 
 /* ---------- counters ---------- */
@@ -1549,21 +1619,31 @@ document.addEventListener('click', (e)=>{
 });
 </script>
 <script>
-/* ---------- YouTube: start playing (muted) when the video scrolls into view ---------- */
+/* ---------- Videos section: plays the YouTube links added in the admin panel ---------- */
 (function(){
+  var SUPABASE_URL = 'https://fnjhhacisnyfjeyosfwk.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZuamhoYWNpc255ZmpleW9zZndrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MTYyODIsImV4cCI6MjA5ODk5MjI4Mn0.WqSGgrwqwrN6O8aaKmYP0Fuko9kZPbMZozsID5flVzE';
   var frame = document.getElementById('ytFrame');
   if(!frame) return;
-  var base = frame.getAttribute('data-src');
-  if(location.protocol.indexOf('http') === 0){ base += '&origin=' + encodeURIComponent(location.origin); }
-  // Very old browsers: just show the normal video, no autoplay
-  if(!('IntersectionObserver' in window)){ frame.src = base; return; }
+  var stage = document.getElementById('vidStage'), empty = document.getElementById('vidEmpty'),
+      strip = document.getElementById('vidStrip'), nowTitle = document.getElementById('vidNowTitle'),
+      watch = document.getElementById('vidWatchLink');
+  var origin = location.protocol.indexOf('http') === 0 ? '&origin=' + encodeURIComponent(location.origin) : '';
 
-  var loaded = false, wasPlaying = false, state = -1;
+  function ytId(url){
+    if(!url) return null;
+    var m = String(url).trim().match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  function embedUrl(id, muted){
+    return 'https://www.youtube.com/embed/' + id + '?autoplay=1' + (muted ? '&mute=1' : '') + '&playsinline=1&enablejsapi=1&rel=0&modestbranding=1' + origin;
+  }
+
+  var videos = [], current = 0, loaded = false, wasPlaying = false, state = -1;
 
   function send(func){
     try{ frame.contentWindow.postMessage(JSON.stringify({ event:'command', func:func, args:[] }), '*'); }catch(e){}
   }
-  // Ask the player to report what it is doing, so we know if the visitor paused it themselves
   frame.addEventListener('load', function(){
     try{ frame.contentWindow.postMessage(JSON.stringify({ event:'listening', id:1 }), '*'); }catch(e){}
   });
@@ -1576,17 +1656,61 @@ document.addEventListener('click', (e)=>{
     else if(d.event === 'infoDelivery' && d.info && typeof d.info.playerState === 'number'){ state = d.info.playerState; }
   });
 
-  new IntersectionObserver(function(entries){
-    entries.forEach(function(en){
-      if(en.isIntersecting){
-        if(!loaded){ loaded = true; frame.src = base + '&autoplay=1'; }   // first time: load and play
-        else if(wasPlaying){ send('playVideo'); }                          // came back: resume if it was playing
-      } else if(loaded){
-        wasPlaying = (state === 1);                                        // 1 = playing
-        if(wasPlaying){ send('pauseVideo'); }                              // scrolled away: pause
-      }
-    });
-  }, { threshold: 0.5 }).observe(frame.parentElement);
+  function showInfo(i){
+    var v = videos[i];
+    nowTitle.textContent = v.title || '';
+    watch.href = 'https://www.youtube.com/watch?v=' + v.id;
+    var thumbs = strip.querySelectorAll('.vid-thumb');
+    for(var k = 0; k < thumbs.length; k++){ thumbs[k].classList.toggle('active', k === i); }
+  }
+  function choose(i){                       // visitor tapped a thumbnail: play it (with sound)
+    current = i; loaded = true; wasPlaying = true; state = -1;
+    showInfo(i);
+    frame.src = embedUrl(videos[i].id, false);
+  }
+
+  function setup(list){
+    var seen = {};
+    videos = list.map(function(r){ return { id: ytId(r.video_url), title: r.title || '' }; })
+                 .filter(function(v){ if(!v.id || seen[v.id]) return false; seen[v.id] = 1; return true; });
+    if(!videos.length) return;               // nothing added yet: keep the "visit our channel" message
+    empty.style.display = 'none';
+    stage.style.display = 'block';
+    strip.innerHTML = '';
+    if(videos.length > 1){
+      videos.forEach(function(v, i){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'vid-thumb';
+        var img = document.createElement('img');
+        img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg'; img.alt = ''; img.loading = 'lazy';
+        var t = document.createElement('span'); t.textContent = v.title || 'Video ' + (i + 1);
+        b.appendChild(img); b.appendChild(t);
+        b.addEventListener('click', function(){ choose(i); });
+        strip.appendChild(b);
+      });
+    }
+    showInfo(0);
+    if(!('IntersectionObserver' in window)){ loaded = true; frame.src = embedUrl(videos[0].id, true); return; }
+    new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          if(!loaded){ loaded = true; frame.src = embedUrl(videos[current].id, true); }   // first time: start muted
+          else if(wasPlaying){ send('playVideo'); }                                         // came back: resume if it was playing
+        } else if(loaded){
+          wasPlaying = (state === 1);                                                       // 1 = playing
+          if(wasPlaying){ send('pauseVideo'); }                                             // scrolled away: pause
+        }
+      });
+    }, { threshold: 0.5 }).observe(frame.parentElement);
+  }
+
+  try{
+    fetch(SUPABASE_URL + '/rest/v1/portfolio_items?select=title,video_url,created_at&media_type=eq.video&order=created_at.desc',
+          { headers: { apikey: ANON, Authorization: 'Bearer ' + ANON } })
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .then(function(rows){ if(Array.isArray(rows)) setup(rows); })
+      .catch(function(){});
+  }catch(e){}
 })();
 </script>
 </body>

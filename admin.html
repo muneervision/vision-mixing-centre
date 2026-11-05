@@ -112,6 +112,11 @@ select.status-select{ background:#161412; border:1px solid var(--line); color:va
 .msg-item p{ color:var(--gray); font-size:0.82rem; }
 
 .upload-box{ border:1px dashed var(--line); padding:30px; text-align:center; margin-bottom:20px; }
+.wm-toggle{ position:relative; width:52px; height:28px; border-radius:14px; background:var(--gray-dim); flex-shrink:0; transition:.25s; display:inline-block; cursor:pointer; }
+.wm-toggle[data-on="true"]{ background:var(--gold); }
+.wm-toggle-knob{ position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:.25s; box-shadow:0 2px 5px rgba(0,0,0,0.3); }
+.wm-toggle[data-on="true"] .wm-toggle-knob{ left:27px; }
+#wmControl.disabled{ opacity:0.55; }
 .upload-box input{ margin-top:10px; color:var(--gray); font-size:0.8rem; }
 .thumb-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; }
 .thumb{ aspect-ratio:1; border:1px solid var(--line); overflow:hidden; background:#161412; }
@@ -228,15 +233,18 @@ select.status-select{ background:#161412; border:1px solid var(--line); color:va
           <select id="pfCategory" style="background:rgba(255,255,255,0.03); border:1px solid var(--line); color:var(--white); padding:11px;">
             <option>Wedding</option><option>Bride</option><option>Groom</option><option>Drone</option>
             <option>Nature</option><option>Events</option><option>Tourism</option><option>Videos</option>
-          </select>
+          <option value="Slideshow">Slideshow (home page)</option>
+        </select>
           <input type="text" id="pfTitle" placeholder="Caption (e.g. Bridal Portrait)" style="background:rgba(255,255,255,0.03); border:1px solid var(--line); color:var(--white); padding:11px;">
         </div>
+        <p id="pfSlideHelp" style="display:none; font-size:0.74rem; color:var(--gray-dim); line-height:1.6; margin:0 0 12px;"><b style="color:var(--gold);">Home-page slideshow.</b> Photos only. Portrait 3:4 works best (for example 1200 &times; 1600 px). They play in the order you add them; the caption is optional. Delete a photo with the &times; to remove it. Add at least one and your new photos replace the old slideshow.</p>
         <div style="display:flex; gap:16px; margin-bottom:12px; font-size:0.82rem; color:var(--gray);">
           <label><input type="radio" name="pfType" value="image" checked> Photo</label>
           <label><input type="radio" name="pfType" value="video"> Video (YouTube link)</label>
         </div>
         <input type="file" id="pfFileInput" accept="image/*" style="margin-bottom:12px;">
-        <input type="text" id="pfVideoUrl" placeholder="https://youtube.com/watch?v=..." style="display:none; width:100%; background:rgba(255,255,255,0.03); border:1px solid var(--line); color:var(--white); padding:11px; margin-bottom:12px;">
+        <input type="text" id="pfVideoUrl" placeholder="https://youtu.be/XXXXXXXXXXX" style="display:none; width:100%; background:rgba(255,255,255,0.03); border:1px solid var(--line); color:var(--white); padding:11px; margin-bottom:6px;">
+        <p id="pfVideoHelp" style="display:none; font-size:0.72rem; color:var(--gray-dim); line-height:1.6; margin:0 0 12px;">Paste the share link of ONE video (youtu.be/... or youtube.com/watch?v=...). It will play in the website's <b>Videos</b> section and in Portfolio. The video must be Public or Unlisted, with embedding allowed in YouTube Studio.</p>
         <button class="btn-sm" id="pfUploadBtn">Add to Portfolio</button>
         <div id="pfStatus" style="margin-top:10px; font-size:0.8rem; color:var(--gray);"></div>
       </div>
@@ -245,6 +253,7 @@ select.status-select{ background:#161412; border:1px solid var(--line); color:va
           <option value="All">All Categories</option>
           <option>Wedding</option><option>Bride</option><option>Groom</option><option>Drone</option>
           <option>Nature</option><option>Events</option><option>Tourism</option><option>Videos</option>
+          <option value="Slideshow">Slideshow (home page)</option>
         </select>
       </div>
       <div class="thumb-grid" id="pfGrid"></div>
@@ -279,9 +288,21 @@ select.status-select{ background:#161412; border:1px solid var(--line); color:va
         </div>
         <div id="galCodeDisplay" style="font-family:'Montserrat',sans-serif; font-size:0.85rem; color:var(--gold); min-height:20px;"></div>
       </div>
+      <div class="card" id="wmControl" style="margin-bottom:22px;">
+        <div class="section-title" style="margin-top:0;">Watermark for this client</div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <span class="wm-toggle" id="wmToggle" data-on="true" role="switch" aria-label="Watermark on/off"><span class="wm-toggle-knob"></span></span>
+          <span id="wmStatus" style="font-size:0.82rem; color:var(--gray); line-height:1.5;">Select a booking to control its watermark.</span>
+        </div>
+        <p style="font-size:0.72rem; color:var(--gray-dim); margin-top:12px; line-height:1.6;">
+          <b style="color:var(--gold);">ON</b> (default): the client only sees preview copies stamped "VISION MIXING CENTRE". Their clean photos stay private.<br>
+          <b style="color:var(--gold);">OFF</b>: switch this off once payment is complete — the client then sees the clean, full-quality photos and can download them. You can switch it back ON at any time.
+        </p>
+      </div>
       <div class="card" style="margin-bottom:22px;">
         <div class="section-title" style="margin-top:0;">Upload Photos</div>
         <input type="file" id="galUploadInput" multiple accept="image/*" style="color:var(--gray); font-size:0.8rem;">
+        <p style="font-size:0.72rem; color:var(--gray-dim); margin:8px 0 0;">Each photo is saved twice: the clean original (private) and a watermarked preview. Large photos may take a moment on a phone.</p>
         <div id="galUploadStatus" style="margin-top:10px; font-size:0.8rem; color:var(--gray);"></div>
       </div>
       <div class="card">
@@ -664,6 +685,7 @@ document.querySelectorAll('input[name="pfType"]').forEach(r=>{
     const isVideo = document.querySelector('input[name="pfType"]:checked').value === 'video';
     document.getElementById('pfFileInput').style.display = isVideo ? 'none' : 'block';
     document.getElementById('pfVideoUrl').style.display = isVideo ? 'block' : 'none';
+    document.getElementById('pfVideoHelp').style.display = isVideo ? 'block' : 'none';
   });
 });
 
@@ -677,8 +699,11 @@ function renderPortfolioGrid(filter='All'){
   const grid = document.getElementById('pfGrid');
   const list = filter==='All' ? portfolioItems : portfolioItems.filter(p=>p.category===filter);
   grid.innerHTML = list.map(p=>{
+    const vid = p.media_type==='video' ? adminYtId(p.video_url) : null;
     const thumb = p.media_type==='video'
-      ? `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#222;color:var(--gold);font-size:0.7rem;">VIDEO</div>`
+      ? (vid
+          ? `<img src="https://i.ytimg.com/vi/${vid}/mqdefault.jpg" alt="${p.title||''}"><div style="position:absolute; left:4px; bottom:4px; background:rgba(0,0,0,0.7); color:var(--gold); font-size:0.55rem; padding:2px 5px;">VIDEO</div>`
+          : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#222;color:#e07a70;font-size:0.62rem;text-align:center;padding:4px;">BAD LINK<br>delete &amp; re-add</div>`)
       : `<img src="${supabaseImgUrl(p.file_path)}" alt="${p.title||''}">`;
     return `<div class="thumb" style="position:relative;">
       ${thumb}
@@ -698,12 +723,20 @@ function renderPortfolioGrid(filter='All'){
   });
 }
 
+function adminYtId(url){
+  if(!url) return null;
+  const m = String(url).trim().match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
 function supabaseImgUrl(path){
   const { data } = sb.storage.from('portfolio-media').getPublicUrl(path);
   return data.publicUrl;
 }
 
 document.getElementById('pfFilterCategory').addEventListener('change', e=> renderPortfolioGrid(e.target.value));
+document.getElementById('pfCategory').addEventListener('change', function(){
+  document.getElementById('pfSlideHelp').style.display = this.value === 'Slideshow' ? 'block' : 'none';
+});
 
 document.getElementById('pfUploadBtn').addEventListener('click', async ()=>{
   const category = document.getElementById('pfCategory').value;
@@ -711,9 +744,11 @@ document.getElementById('pfUploadBtn').addEventListener('click', async ()=>{
   const isVideo = document.querySelector('input[name="pfType"]:checked').value === 'video';
   const statusEl = document.getElementById('pfStatus');
 
+  if(isVideo && category === 'Slideshow'){ statusEl.textContent = 'The home-page slideshow is for photos only. Choose "Photo", or pick another category for a video.'; return; }
   if(isVideo){
     const videoUrl = document.getElementById('pfVideoUrl').value.trim();
     if(!videoUrl){ statusEl.textContent = 'Please paste a video URL.'; return; }
+    if(!adminYtId(videoUrl)){ statusEl.textContent = 'That is not a link to a single YouTube video, so the website could not play it. Use a link like https://youtu.be/XXXXXXXXXXX or https://www.youtube.com/watch?v=XXXXXXXXXXX (channel and playlist links will not work).'; return; }
     statusEl.textContent = 'Saving...';
     const { error } = await sb.from('portfolio_items').insert({ category, title, media_type:'video', video_url:videoUrl });
     if(error){ statusEl.textContent = 'Failed: ' + error.message; return; }
@@ -787,7 +822,45 @@ function populateGalleryBookingSelect(){
   if(!sel) return;
   sel.innerHTML = '<option value="">Select a booking...</option>' +
     bookings.map(b => `<option value="${b.booking_id}">${b.booking_id} — ${b.name}</option>`).join('');
+  setWatermarkUI(sel.value);
 }
+
+/* ---------- watermark switch (per booking) ---------- */
+function setWatermarkUI(bookingId){
+  const toggle = document.getElementById('wmToggle');
+  const status = document.getElementById('wmStatus');
+  const wrap = document.getElementById('wmControl');
+  if(!toggle) return;
+  if(!bookingId){
+    wrap.classList.add('disabled');
+    toggle.dataset.on = 'true';
+    status.textContent = 'Select a booking to control its watermark.';
+    return;
+  }
+  wrap.classList.remove('disabled');
+  const bk = bookings.find(b => b.booking_id === bookingId);
+  const on = bk ? bk.watermark_on !== false : true;
+  toggle.dataset.on = String(on);
+  status.innerHTML = on
+    ? '<b style="color:var(--gold);">Watermark ON</b> — this client sees only watermarked previews.'
+    : '<b style="color:#7fd39a;">Watermark OFF</b> — this client sees clean, full-quality photos and can download them.';
+}
+
+document.getElementById('wmToggle').addEventListener('click', async ()=>{
+  const bookingId = document.getElementById('galBookingSelect').value;
+  if(!bookingId){ alert('Please select a booking first.'); return; }
+  const bk = bookings.find(b => b.booking_id === bookingId);
+  const currentlyOn = bk ? bk.watermark_on !== false : true;
+  const turnOn = !currentlyOn;
+  if(!turnOn && !confirm('Turn the watermark OFF for this client?\n\nThey will be able to see and download the clean, full-quality photos. Only do this once payment is complete.')) return;
+  const { error } = await sb.from('bookings').update({ watermark_on: turnOn }).eq('booking_id', bookingId);
+  if(error){
+    alert('Could not change the watermark setting: ' + error.message + '\n\nHave you run the 7-watermark-gallery.sql step in Supabase?');
+    return;
+  }
+  if(bk) bk.watermark_on = turnOn;
+  setWatermarkUI(bookingId);
+});
 
 document.getElementById('galGenCodeBtn').addEventListener('click', async ()=>{
   const bookingId = document.getElementById('galBookingSelect').value;
@@ -808,28 +881,96 @@ document.getElementById('galGenCodeBtn').addEventListener('click', async ()=>{
 document.getElementById('galBookingSelect').addEventListener('change', function(){
   document.getElementById('galCodeDisplay').textContent = '';
   document.getElementById('galThumbGrid').innerHTML = '';
+  setWatermarkUI(this.value);
   if(this.value) loadGalleryThumbs(this.value);
 });
+
+/* ---------- upload: clean original (private) + watermarked preview ---------- */
+function safeName(name){ return name.replace(/[^A-Za-z0-9._-]/g, '_'); }
+
+function makeWatermarkedPreview(file){
+  return new Promise((resolve, reject)=>{
+    const objUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const MAX = 1600;                                   // preview size (long edge)
+        let w = img.naturalWidth, h = img.naturalHeight;
+        const scale = Math.min(1, MAX / Math.max(w, h));
+        w = Math.round(w * scale); h = Math.round(h * scale);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        // diagonal repeating watermark across the whole photo
+        const text = 'VISION MIXING CENTRE';
+        const fs = Math.max(16, Math.round(Math.max(w, h) / 24));
+        ctx.font = `700 ${fs}px Arial, Helvetica, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(1, fs / 14);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+        ctx.fillStyle = 'rgba(255,255,255,0.40)';
+        const stepX = ctx.measureText(text).width + fs * 2.2;
+        const stepY = fs * 3.6;
+        const diag = Math.hypot(w, h);
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(-30 * Math.PI / 180);
+        let row = 0;
+        for(let y = -diag; y <= diag; y += stepY, row++){
+          const off = (row % 2) * (stepX / 2);
+          for(let x = -diag; x <= diag; x += stepX){
+            ctx.strokeText(text, x + off, y);
+            ctx.fillText(text, x + off, y);
+          }
+        }
+        ctx.restore();
+
+        c.toBlob(blob => {
+          URL.revokeObjectURL(objUrl);
+          blob ? resolve(blob) : reject(new Error('Could not create preview'));
+        }, 'image/jpeg', 0.82);
+      }catch(e){ URL.revokeObjectURL(objUrl); reject(e); }
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(objUrl); reject(new Error('Could not read this image file')); };
+    img.src = objUrl;
+  });
+}
 
 document.getElementById('galUploadInput').addEventListener('change', async function(){
   const bookingId = document.getElementById('galBookingSelect').value;
   const status = document.getElementById('galUploadStatus');
   if(!bookingId){ alert('Please select a booking first.'); this.value=''; return; }
   const files = [...this.files];
-  status.textContent = `Uploading 0 / ${files.length}...`;
-  let done = 0;
-  for(const file of files){
-    const path = `${bookingId}/${Date.now()}-${file.name}`;
-    const { error: upErr } = await sb.storage.from('client-galleries').upload(path, file);
-    if(!upErr){
-      await sb.from('gallery_photos').insert({ booking_id: bookingId, file_path: path });
-    } else {
-      console.error('Upload failed for', file.name, upErr);
+  let ok = 0; const failed = [];
+  for(let i = 0; i < files.length; i++){
+    const file = files[i];
+    status.textContent = `Processing ${i + 1} / ${files.length}: ${file.name} ...`;
+    try{
+      const preview = await makeWatermarkedPreview(file);
+      const stamp = `${Date.now()}-${i}`;
+      const clean = safeName(file.name);
+      const origPath = `${bookingId}/${stamp}-${clean}`;
+      const prevPath = `${bookingId}/preview/${stamp}-${clean.replace(/\.[^.]+$/, '')}.jpg`;
+
+      const { error: e1 } = await sb.storage.from('client-galleries').upload(origPath, file, { contentType: file.type || 'image/jpeg' });
+      if(e1) throw e1;
+      const { error: e2 } = await sb.storage.from('client-galleries').upload(prevPath, preview, { contentType: 'image/jpeg' });
+      if(e2){ await sb.storage.from('client-galleries').remove([origPath]); throw e2; }
+      const { error: e3 } = await sb.from('gallery_photos').insert({ booking_id: bookingId, file_path: origPath, preview_path: prevPath });
+      if(e3){ await sb.storage.from('client-galleries').remove([origPath, prevPath]); throw e3; }
+      ok++;
+    }catch(err){
+      console.error('Upload failed for', file.name, err);
+      let msg = (err && err.message) ? err.message : String(err);
+      if(/preview_path/.test(msg)) msg += ' — run the 7-watermark-gallery.sql step in Supabase first';
+      failed.push(`${file.name} (${msg})`);
     }
-    done++;
-    status.textContent = `Uploading ${done} / ${files.length}...`;
   }
-  status.textContent = `Done — uploaded ${done} photo(s).`;
+  status.innerHTML = `Done — ${ok} photo(s) uploaded.` +
+    (failed.length ? `<br><span style="color:#e07a70;">${failed.length} failed: ${failed.join('; ')}</span>` : '');
   this.value = '';
   loadGalleryThumbs(bookingId);
 });
@@ -842,14 +983,17 @@ async function loadGalleryThumbs(bookingId){
     grid.innerHTML = '<p style="color:var(--gray-dim); font-size:0.8rem;">No photos uploaded yet for this booking.</p>';
     return;
   }
+  // small preview copies load much faster on a phone than the full originals
   const withUrls = await Promise.all(data.map(async (p) => {
-    const { data: signed } = await sb.storage.from('client-galleries').createSignedUrl(p.file_path, 600);
+    const path = p.preview_path || p.file_path;
+    const { data: signed } = await sb.storage.from('client-galleries').createSignedUrl(path, 600);
     return { ...p, url: signed?.signedUrl };
   }));
   grid.innerHTML = withUrls.map(p => `
     <div class="thumb" style="position:relative;">
       <img src="${p.url||''}" alt="">
       ${p.selected ? '<div style="position:absolute; top:4px; right:4px; background:var(--gold); color:#0D0D0D; font-size:0.6rem; padding:2px 6px; font-family:\'Montserrat\',sans-serif; font-weight:600;">SELECTED</div>' : ''}
+      ${!p.preview_path ? '<div style="position:absolute; bottom:4px; left:4px; background:rgba(180,60,50,0.9); color:#fff; font-size:0.55rem; padding:2px 5px;">NO PREVIEW</div>' : ''}
     </div>`).join('');
 }
 </script>
