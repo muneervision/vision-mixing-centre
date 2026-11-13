@@ -340,6 +340,96 @@ input[type=file]{ padding:9px 10px; font-size:0.8rem;}
 .price-card ul{ list-style:none; text-align:left; margin:26px 0; border-top:1px solid var(--line); padding-top:22px;}
 .price-card ul li{ font-size:0.85rem; color:var(--gray); margin-bottom:12px; display:flex; gap:10px;}
 .price-card ul li::before{ content:'✦'; color:var(--gold); font-size:0.7rem;}
+/* ---------- rate cards (pricing) ---------- */
+.pricing-grid{ align-items:stretch; gap:24px; }
+.rate-card{ position:relative; display:flex; --t1:#F8E08A; --t2:#C9971F; --glow:rgba(212,175,55,0.5); --tint:rgba(212,175,55,0.14); }
+.rate-card.silver  { --t1:#EEF2F7; --t2:#8E9AAB; --glow:rgba(200,210,225,0.42); --tint:rgba(200,210,225,0.12); }
+.rate-card.gold    { --t1:#F8E08A; --t2:#C9971F; --glow:rgba(212,175,55,0.5);  --tint:rgba(212,175,55,0.14); }
+.rate-card.platinum{ --t1:#DCE8F8; --t2:#6F9BD4; --glow:rgba(130,170,225,0.46); --tint:rgba(130,170,225,0.14); }
+.rate-card.diamond { --t1:#8FF0FF; --t2:#B48CFF; --glow:rgba(150,200,255,0.5);  --tint:rgba(150,190,255,0.14); }
+
+/* outer shell = the 1px animated border; inner panel = the card surface */
+.rc-body{
+  position:relative; flex:1; width:100%; display:flex; padding:1px; border-radius:7px; overflow:hidden; isolation:isolate;
+  background:linear-gradient(135deg, var(--t1), var(--t2));
+  transition:transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease;
+}
+.rc-body::before{            /* big rotating gradient, only transform is animated (cheap on phones) */
+  content:''; position:absolute; inset:-100%; z-index:-1;
+  background:conic-gradient(from 0deg, var(--t1), var(--t2), var(--t1), var(--t2), var(--t1));
+  animation:rcSpin 9s linear infinite;
+}
+@keyframes rcSpin{ to{ transform:rotate(360deg); } }
+.rate-card:not(.feat) .rc-body::before{ animation-play-state:paused; }          /* only the featured card spins all the time */
+.rate-card:not(.feat):hover .rc-body::before{ animation-play-state:running; }    /* others spin while hovered */
+.rc-panel{
+  position:relative; flex:1; width:100%; display:flex; flex-direction:column; overflow:hidden;
+  padding:45px 26px 28px; text-align:center; border-radius:6px; background:var(--bg-panel);
+}
+.rc-panel::before{ content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(120% 55% at 50% 0%, var(--tint), transparent 65%); }
+.rc-panel::after{
+  content:''; position:absolute; top:0; bottom:0; left:0; width:45%; pointer-events:none;
+  background:linear-gradient(120deg, transparent, rgba(255,255,255,0.14), transparent);
+  transform:translateX(-380%) skewX(-20deg); transition:transform .9s ease;
+}
+.rate-card:hover .rc-body{ transform:translateY(-8px); box-shadow:0 24px 48px -20px var(--glow); }
+.rate-card:hover .rc-panel::after{ transform:translateX(420%) skewX(-20deg); }
+.rate-card.feat .rc-body{ transform:scale(1.03); }
+.rate-card.feat:hover .rc-body{ transform:scale(1.03) translateY(-8px); }
+.rate-card.feat .rc-panel::after{ animation:rcSweep 5s ease-in-out infinite; }
+@keyframes rcSweep{ 0%,55%{ transform:translateX(-380%) skewX(-20deg); } 100%{ transform:translateX(420%) skewX(-20deg); } }
+.rate-card.feat::before{      /* soft pulsing glow behind the featured card (opacity only) */
+  content:''; position:absolute; inset:0; border-radius:7px; pointer-events:none;
+  box-shadow:0 0 40px -6px var(--glow); opacity:.25; animation:rcPulse 3.6s ease-in-out infinite;
+}
+@keyframes rcPulse{ 0%,100%{ opacity:.2; } 50%{ opacity:1; } }
+.rc-badge{
+  position:absolute; top:-13px; left:50%; transform:translateX(-50%); z-index:3; white-space:nowrap;
+  background:linear-gradient(135deg, var(--t1), var(--t2)); color:#14110a;
+  font-family:'Montserrat',sans-serif; font-size:0.62rem; letter-spacing:1.6px; text-transform:uppercase; font-weight:700;
+  padding:6px 16px; border-radius:20px; box-shadow:0 6px 16px -6px var(--glow);
+}
+.rc-icon{
+  width:54px; height:54px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center; position:relative; z-index:1;
+  background:radial-gradient(circle at 30% 25%, rgba(255,255,255,0.3), transparent 60%), linear-gradient(135deg, var(--t1), var(--t2));
+  box-shadow:0 10px 24px -8px var(--glow); animation:rcFloat 4s ease-in-out infinite;
+}
+.rc-icon svg{ width:26px; height:26px; stroke:#14110a; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+@keyframes rcFloat{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-4px); } }
+.rc-name{
+  position:relative; z-index:1; font-family:'Montserrat',sans-serif; font-size:0.78rem; letter-spacing:4px; text-transform:uppercase; font-weight:700; margin-bottom:12px;
+  background:linear-gradient(90deg, var(--t1), var(--t2)); -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.rc-amt{
+  position:relative; z-index:1; font-family:'Playfair Display',serif; font-size:2.5rem; line-height:1.1;
+  background:linear-gradient(135deg, var(--t1), var(--t2)); -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.rc-cur{ font-size:1.5rem; margin-right:3px; }
+.rc-from{ position:relative; z-index:1; font-size:0.7rem; letter-spacing:2.4px; text-transform:uppercase; color:var(--gray); margin-top:4px; }
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){ .rc-name, .rc-amt{ color:var(--gold); } }
+.rc-list{ position:relative; z-index:1; list-style:none; text-align:left; margin:22px 0 24px; padding-top:20px; border-top:1px solid var(--line); flex:1; }
+.rc-list li{ display:flex; gap:10px; align-items:flex-start; font-size:0.85rem; line-height:1.45; color:var(--gray); margin-bottom:11px; }
+.rc-list li svg{ flex:0 0 16px; width:16px; height:16px; margin-top:2px; stroke:var(--t2); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.rc-list li.off{ opacity:.6; }
+.rc-list li.off svg{ stroke:var(--gray-dim); }
+.rc-list li.key{ color:var(--white); font-weight:500; padding:8px 10px; margin-left:-10px; margin-right:-10px; border-left:2px solid var(--t1); background:linear-gradient(90deg, var(--tint), transparent); }
+.rc-list li.key b{ color:var(--t1); font-size:1.08rem; font-family:'Playfair Display',serif; }
+.rc-btn{
+  position:relative; z-index:1; display:block; text-align:center; padding:13px 18px; border-radius:3px;
+  font-family:'Montserrat',sans-serif; font-size:0.72rem; letter-spacing:1.6px; text-transform:uppercase; font-weight:700;
+  color:#14110a; background:linear-gradient(135deg, var(--t1), var(--t2)); transition:.3s;
+}
+.rc-btn:hover{ filter:brightness(1.1); box-shadow:0 12px 26px -10px var(--glow); transform:translateY(-1px); }
+.spark{ position:absolute; width:13px; height:13px; pointer-events:none; opacity:0; z-index:1; background:#fff;
+  clip-path:polygon(50% 0%,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0% 50%,39% 39%); animation:twinkle 3.2s ease-in-out infinite; }
+.spark.s1{ top:15%; left:12%; } .spark.s2{ top:27%; right:10%; animation-delay:1s; }
+.spark.s3{ top:56%; left:7%; animation-delay:2s; } .spark.s4{ top:73%; right:13%; animation-delay:.5s; }
+@keyframes twinkle{ 0%,100%{ opacity:0; transform:scale(.4); } 50%{ opacity:1; transform:scale(1.5); } }
+@media(min-width:481px) and (max-width:1140px){ .pricing-grid{ grid-template-columns:repeat(2,1fr) !important; } }   /* tablets / small laptops: 2 x 2 instead of 3 + 1 */
+@media(max-width:700px){
+  .rate-card.feat .rc-body, .rate-card.feat:hover .rc-body{ transform:none; }
+  .rc-amt{ font-size:2.2rem; } .rc-panel{ padding:42px 22px 24px; }
+}
 
 /* ---------- testimonials ---------- */
 .testi-wrap{ max-width:900px; margin:0 auto; position:relative;}
@@ -1024,13 +1114,56 @@ const pricing = [
  ["Diamond","₹85,000",false,["Full Event Coverage","200 Edited Photos","2 Premium Albums","Full Documentary Film","Drone + Second Shooter"]],
 ];
 const pricingGrid=document.getElementById('pricingGrid');
+const tierIcons = {
+  silver:   '<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5 7 21l5-3 5 3-1.5-7.5"/>',
+  gold:     '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  platinum: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  diamond:  '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l3 6 3-6M12 21l-3-12M12 21l3-12"/>'
+};
+const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+const dashSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
 pricing.forEach(([name,price,feat,list])=>{
-  const el=document.createElement('div');
-  el.className='price-card glass reveal'+(feat?' feat':'');
-  el.innerHTML = `${feat?'<div class="badge">Most Popular</div>':''}<h3>${name}</h3><div class="amt">${price}<span> onwards</span></div>
-   <ul>${list.map(i=>`<li>${i}</li>`).join('')}</ul><a href="#booking" class="btn ${feat?'btn-gold':'btn-outline'}" style="width:100%; display:block;">Book Now</a>`;
+  const tier = tierIcons[name.toLowerCase()] ? name.toLowerCase() : 'gold';
+  const amount = parseInt(String(price).replace(/[^\d]/g,''), 10) || 0;
+  const el = document.createElement('div');
+  el.className = 'rate-card reveal ' + tier + (feat ? ' feat' : '');
+  el.innerHTML = `${feat ? '<div class="rc-badge">Most Popular</div>' : ''}
+    <div class="rc-body"><div class="rc-panel">
+      <div class="rc-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${tierIcons[tier]}</svg></div>
+      <div class="rc-name">${name}</div>
+      <div class="rc-amt" aria-label="${price} onwards"><span class="rc-cur">&#8377;</span><span class="rc-num" data-value="${amount}">${amount.toLocaleString('en-IN')}</span></div>
+      <div class="rc-from">onwards</div>
+      <ul class="rc-list">${list.map(item=>{
+        const key = /edited photos/i.test(item);
+        const text = key ? item.replace(/^([\d,+]+)/, '<b>$1</b>') : item;
+        const off = /^no\b/i.test(item);
+        return `<li class="${key ? 'key' : off ? 'off' : ''}">${off ? dashSvg : checkSvg}<span>${text}</span></li>`;
+      }).join('')}</ul>
+      <a href="#booking" class="rc-btn">Choose ${name}</a>
+      ${tier === 'diamond' ? '<i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i>' : ''}
+    </div></div>`;
   pricingGrid.appendChild(el);
 });
+
+/* prices count up the first time each card scrolls into view (the real price is already in the page) */
+(function(){
+  const nums = pricingGrid.querySelectorAll('.rc-num');
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(calm || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries, obs)=>{
+    entries.forEach(en=>{
+      if(!en.isIntersecting) return;
+      obs.unobserve(en.target);
+      const el = en.target, end = parseInt(el.dataset.value, 10), dur = 1300, t0 = performance.now();
+      (function tick(now){
+        const p = Math.min(1, (now - t0) / dur), eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(end * eased).toLocaleString('en-IN');
+        if(p < 1) requestAnimationFrame(tick); else el.textContent = end.toLocaleString('en-IN');
+      })(t0);
+    });
+  }, { threshold: 0.4 });
+  nums.forEach(n => io.observe(n));
+})();
 
 const fallbackTestimonials = [
  ["★★★★★","They captured our three-day wedding like they'd known our family for years — candid, warm, unobtrusive.","Aisha & Zubair","Srinagar",null],
