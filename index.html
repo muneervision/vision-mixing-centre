@@ -796,8 +796,10 @@ input:focus, select:focus, textarea:focus{ box-shadow:0 0 0 3px rgba(212,175,55,
         <div class="field"><label>WhatsApp Number</label><input type="tel" name="whatsapp"></div>
         <div class="field"><label>Email</label><input type="email" required name="email"></div>
         <div class="field full"><label>Address</label><input type="text" name="address"></div>
-        <div class="field"><label>Event Date</label><input type="date" required name="date"></div>
-        <div class="field"><label>Event Time</label><input type="time" name="time"></div>
+        <div class="field"><label>Function Start Date</label><input type="date" required name="date" id="evStart"></div>
+        <div class="field"><label>Function End Date</label><input type="date" name="endDate" id="evEnd"></div>
+        <div class="field full" style="margin-top:-6px;"><span style="font-size:0.72rem; color:var(--gray-dim); line-height:1.5;">One-day function? Keep the end date the same as the start date. Multi-day wedding? Choose the last day.</span></div>
+        <div class="field full"><label>Event Time</label><input type="time" name="time"></div>
         <div class="field full"><label>Venue</label><input type="text" name="venue"></div>
         <div class="field"><label>Select Service</label>
           <select name="service" id="serviceSelect" required>
@@ -1361,6 +1363,27 @@ document.getElementById('copyUpiBtn').addEventListener('click', function(){
   });
 });
 
+/* ---------- function dates (start + end) ---------- */
+function fmtDay(iso){
+  if(!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  return isNaN(d) ? iso : d.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+}
+function fmtDates(start, end){
+  if(!start) return '';
+  if(!end || end === start) return fmtDay(start);
+  const days = Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1;
+  return fmtDay(start) + ' \u2013 ' + fmtDay(end) + (days > 1 ? ' (' + days + ' days)' : '');
+}
+(function(){
+  const s = document.getElementById('evStart'), e = document.getElementById('evEnd');
+  if(!s || !e) return;
+  s.addEventListener('change', function(){
+    e.min = s.value || '';                                    // end date can't be before the start date
+    if(s.value && (!e.value || e.value < s.value)) e.value = s.value;   // fill it in; change it for multi-day functions
+  });
+})();
+
 document.getElementById('bookingForm').addEventListener('submit', async function(e){
   e.preventDefault();
   const id = 'VMC-' + Math.random().toString(36).slice(2,8).toUpperCase();
@@ -1369,22 +1392,35 @@ document.getElementById('bookingForm').addEventListener('submit', async function
   const payload = {
     bookingId: id,
     name: fd.get('name'), phone: fd.get('phone'), whatsapp: fd.get('whatsapp'),
-    email: fd.get('email'), service: fd.get('service'), date: fd.get('date'),
+    email: fd.get('email'), service: fd.get('service'), date: fd.get('date'), endDate: fd.get('endDate') || fd.get('date'),
     venue: fd.get('venue'), budget: fd.get('budget'), advance: fd.get('advance')
   };
 
+  if(payload.endDate && payload.date && payload.endDate < payload.date){
+    box.innerHTML = '<b>Please check your dates</b><br>The function end date cannot be earlier than the start date.';
+    box.classList.add('show');
+    return;
+  }
   box.innerHTML = `<b>Sending your booking request — ID ${id}...</b>`;
   box.classList.add('show');
 
   // Save to the real database
   try{
-    await sb.from('bookings').insert({
+    const row = {
       booking_id: id, name: payload.name, phone: payload.phone, whatsapp: payload.whatsapp,
-      email: payload.email, address: fd.get('address'), event_date: payload.date || null,
+      email: payload.email, address: fd.get('address'), event_date: payload.date || null, event_end_date: payload.endDate || null,
       event_time: fd.get('time'), venue: payload.venue, service: payload.service,
       budget: payload.budget || null, advance: payload.advance || null,
       notes: fd.get('notes'), coupon: fd.get('coupon'), status: 'Pending'
-    });
+    };
+    let ins = await sb.from('bookings').insert(row);
+    if(ins.error && /event_end_date/.test(ins.error.message || '')){
+      // the database has not been updated for end dates yet: never lose the booking, keep the end date in the notes
+      const rest = Object.assign({}, row); delete rest.event_end_date;
+      rest.notes = ((rest.notes || '') + ' [Function end date: ' + payload.endDate + ']').trim();
+      ins = await sb.from('bookings').insert(rest);
+    }
+    if(ins.error) console.error('Booking could not be saved:', ins.error);
   } catch(dbErr){ console.error('Supabase insert failed:', dbErr); }
 
   const downloadBtnHtml = `<button type="button" class="btn btn-gold" id="downloadInvoiceBtn" style="margin-top:16px; padding:12px 26px; font-size:0.68rem;">Download Your Invoice (PDF)</button>`;
@@ -1395,7 +1431,7 @@ document.getElementById('bookingForm').addEventListener('submit', async function
     });
     const data = await res.json();
     box.innerHTML = `<b>Booking request received — ID ${id}</b><br>
-      ${payload.name||''}, we've noted your request for <b>${payload.service||'a service'}</b> on <b>${payload.date||'your chosen date'}</b>.
+      ${payload.name||''}, we've noted your request for <b>${payload.service||'a service'}</b> on <b>${fmtDates(payload.date, payload.endDate)||'your chosen date'}</b>.
       Status: <b>Pending confirmation</b>. Our team will follow up within 24 hours.
       <br><small style="color:var(--gray)">Confirmation — Email: ${data.results?.email||'n/a'} · SMS: ${data.results?.sms||'n/a'} · WhatsApp: ${data.results?.whatsapp||'n/a'}</small>
       <br>${downloadBtnHtml}`;
@@ -1445,7 +1481,7 @@ function downloadClientInvoice(payload){
   const rows = [
     ['Booking ID', payload.bookingId],
     ['Service', payload.service || '-'],
-    ['Event Date', payload.date || 'To be confirmed'],
+    [(payload.endDate && payload.endDate !== payload.date) ? 'Function Dates' : 'Event Date', fmtDates(payload.date, payload.endDate) || 'To be confirmed'],
     ['Venue', payload.venue || 'To be confirmed'],
     ['Phone', payload.phone || '-'],
     ['Email', payload.email || '-'],

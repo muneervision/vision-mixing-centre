@@ -187,7 +187,7 @@ select.status-select{ background:#161412; border:1px solid var(--line); color:va
         <div class="card">
           <div class="section-title" style="margin-top:0;">Recent Bookings</div>
           <div class="table-wrap">
-          <table><thead><tr><th>Client</th><th>Service</th><th>Date</th><th>Status</th></tr></thead>
+          <table><thead><tr><th>Client</th><th>Service</th><th>Function Dates</th><th>Status</th></tr></thead>
           <tbody id="recentBookingsBody"></tbody></table>
           </div>
         </div>
@@ -212,7 +212,7 @@ select.status-select{ background:#161412; border:1px solid var(--line); color:va
       </div>
       <div class="table-wrap">
       <table>
-        <thead><tr><th>Booking ID</th><th>Client</th><th>Service</th><th>Date</th><th>Venue</th><th>Budget</th><th>Status</th></tr></thead>
+        <thead><tr><th>Booking ID</th><th>Client</th><th>Service</th><th>Function Dates</th><th>Venue</th><th>Budget</th><th>Status</th></tr></thead>
         <tbody id="bookingsBody"></tbody>
       </table>
       </div>
@@ -505,9 +505,24 @@ function timeAgo(iso){
   return Math.floor(hrs/24) + ' days ago';
 }
 
+/* ---------- function dates (start + end) ---------- */
+function bookingEnd(b){ return (b.event_end_date && b.event_date && b.event_end_date >= b.event_date) ? b.event_end_date : b.event_date; }
+function bookingDatesText(b){
+  if(!b.event_date) return '';
+  const e = bookingEnd(b);
+  return (!e || e === b.event_date) ? b.event_date : (b.event_date + ' to ' + e);
+}
+function bookingDays(b){                                   // every day from the start to the end of the function
+  const out = []; if(!b.event_date) return out;
+  const p2 = n => String(n).padStart(2, '0');
+  const d = new Date(b.event_date + 'T00:00:00'), last = new Date(bookingEnd(b) + 'T00:00:00');
+  for(let n = 0; d <= last && n < 400; n++){ out.push(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())); d.setDate(d.getDate() + 1); }
+  return out;
+}
+
 function renderStats(){
   const today = new Date().toISOString().slice(0,10);
-  document.getElementById('statToday').textContent = bookings.filter(b=>b.event_date===today).length;
+  document.getElementById('statToday').textContent = bookings.filter(b=> b.event_date && b.event_date <= today && today <= bookingEnd(b)).length;
   document.getElementById('statPending').textContent = bookings.filter(b=>b.status==='Pending').length;
   document.getElementById('statCompleted').textContent = bookings.filter(b=>b.status==='Completed').length;
   const revenue = bookings.reduce((s,b)=> s + (b.status!=='Cancelled' ? (Number(b.advance)||0) : 0), 0);
@@ -519,7 +534,7 @@ function statusBadge(s){ return `<span class="status ${s}">${s}</span>`; }
 
 function renderRecentBookings(){
   const body=document.getElementById('recentBookingsBody');
-  body.innerHTML = bookings.slice(0,5).map(b=>`<tr><td>${b.name}</td><td>${b.service||''}</td><td>${b.event_date||''}</td><td>${statusBadge(b.status)}</td></tr>`).join('')
+  body.innerHTML = bookings.slice(0,5).map(b=>`<tr><td>${b.name}</td><td>${b.service||''}</td><td>${bookingDatesText(b)}</td><td>${statusBadge(b.status)}</td></tr>`).join('')
     || `<tr><td colspan="4" style="color:var(--gray-dim);">No bookings yet.</td></tr>`;
 }
 function renderRecentMessages(){
@@ -533,7 +548,7 @@ function renderBookingsTable(filter='All'){
   const list = filter==='All'? bookings : bookings.filter(b=>b.status===filter);
   body.innerHTML = list.map(b=>`
     <tr>
-      <td>${b.booking_id}</td><td>${b.name}</td><td>${b.service||''}</td><td>${b.event_date||''}</td><td>${b.venue||''}</td>
+      <td>${b.booking_id}</td><td>${b.name}</td><td>${b.service||''}</td><td>${bookingDatesText(b)}</td><td>${b.venue||''}</td>
       <td>₹${Number(b.budget||0).toLocaleString('en-IN')}</td>
       <td><select class="status-select" data-id="${b.id}">
         ${statuses.map(s=>`<option ${s===b.status?'selected':''}>${s}</option>`).join('')}
@@ -613,13 +628,14 @@ function renderCalendar(){
   document.getElementById('calMonthLabel').textContent = now.toLocaleDateString('en-IN',{month:'long', year:'numeric'});
   const firstDay=new Date(now.getFullYear(),now.getMonth(),1).getDay();
   const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const eventDates = new Set(bookings.map(b=>b.event_date));
+  const eventDates = new Set(); const dayNames = {};
+  bookings.forEach(b=> bookingDays(b).forEach(ds=>{ eventDates.add(ds); (dayNames[ds] = dayNames[ds] || []).push(b.name || 'Booking'); }));
   const grid=document.getElementById('calendarGrid'); grid.innerHTML='';
   for(let i=0;i<firstDay;i++){ grid.innerHTML+='<div class="cal-cell" style="border:none;"></div>'; }
   for(let d=1; d<=daysInMonth; d++){
     const dateStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(d)}`;
     const has = eventDates.has(dateStr);
-    grid.innerHTML += `<div class="cal-cell ${has?'has-event':''}">${d}${has?'<div class="dot"></div>':''}</div>`;
+    grid.innerHTML += `<div class="cal-cell ${has?'has-event':''}" ${has?`title="${String(dayNames[dateStr].join(', ')).replace(/"/g,'&quot;')}"`:''}>${d}${has?'<div class="dot"></div>':''}</div>`;
   }
 }
 
@@ -655,8 +671,8 @@ function downloadInvoicePdf(b, invNum){
 
   doc.autoTable({
     startY: 68,
-    head: [['Client','Service','Event Date','Venue','Status']],
-    body: [[ b.name||'', b.service||'', b.event_date||'', b.venue||'', b.status||'' ]],
+    head: [['Client','Service','Function Dates','Venue','Status']],
+    body: [[ b.name||'', b.service||'', bookingDatesText(b), b.venue||'', b.status||'' ]],
     styles: { fontSize: 9 },
     headStyles: { fillColor: [40,32,20], textColor: [212,175,55] }
   });
@@ -772,8 +788,8 @@ document.getElementById('pfUploadBtn').addEventListener('click', async ()=>{
 
 /* ---------- export CSV ---------- */
 document.getElementById('exportExcel').addEventListener('click', ()=>{
-  const rows=[['Booking ID','Client','Service','Date','Venue','Budget','Advance','Status']];
-  bookings.forEach(b=> rows.push([b.booking_id,b.name,b.service,b.event_date,b.venue,b.budget,b.advance,b.status]));
+  const rows=[['Booking ID','Client','Service','Start Date','End Date','Venue','Budget','Advance','Status']];
+  bookings.forEach(b=> rows.push([b.booking_id,b.name,b.service,b.event_date,bookingEnd(b),b.venue,b.budget,b.advance,b.status]));
   const csv = rows.map(r=> r.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv'});
   const url = URL.createObjectURL(blob);
@@ -789,7 +805,7 @@ document.getElementById('exportPdfBtn').addEventListener('click', ()=>{
   doc.text('Generated ' + new Date().toLocaleString('en-IN'), 14, 25);
 
   const rows = bookings.map(b => [
-    b.booking_id||'', b.name||'', b.service||'', b.event_date||'', b.venue||'',
+    b.booking_id||'', b.name||'', b.service||'', bookingDatesText(b), b.venue||'',
     b.budget? ('Rs '+Number(b.budget).toLocaleString('en-IN')) : '',
     b.advance? ('Rs '+Number(b.advance).toLocaleString('en-IN')) : '',
     b.status||''
@@ -797,7 +813,7 @@ document.getElementById('exportPdfBtn').addEventListener('click', ()=>{
 
   doc.autoTable({
     startY: 32,
-    head: [['Booking ID','Client','Service','Date','Venue','Budget','Advance','Status']],
+    head: [['Booking ID','Client','Service','Function Dates','Venue','Budget','Advance','Status']],
     body: rows.length? rows : [['—','No bookings yet','—','—','—','—','—','—']],
     styles: { fontSize: 8, cellPadding: 3 },
     headStyles: { fillColor: [40,32,20], textColor: [212,175,55] },
